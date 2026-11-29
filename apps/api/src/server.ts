@@ -3,12 +3,12 @@ import { getAircraft } from "./services/opensky";
 const app = express();
 const PORT = 4000;
 
-app.get("/", (req,res) => {
+app.get("/", (req, res) => {
     console.log("GET / route was called");
     res.send("Hello from FleetOps")
 });
 
-app.get("/api/aircraft", async (req,res) => {
+app.get("/api/aircraft", async (req, res) => {
     try {
         const aircraft = await getAircraft();
 
@@ -25,14 +25,14 @@ app.get("/api/aircraft", async (req,res) => {
     }
 });
 
-app.get("/api/info" , (req,res) =>{
+app.get("/api/info", (req, res) => {
 
     console.log("GET /api/info route was called");
     res.json({
-                "name": "FleetOps",
-                "version": "1.0.0",
-                "tracking": ["ships", "aircraft"]
-                })
+        "name": "FleetOps",
+        "version": "1.0.0",
+        "tracking": ["ships", "aircraft"]
+    })
 });
 
 app.listen(PORT, () => {

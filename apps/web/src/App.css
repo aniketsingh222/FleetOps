@@ -1,32 +1,40 @@
-
 .app {
-  width: 100%;
-  height: 100vh;
   display: flex;
   flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .header {
-  height: 64px;
-  padding: 0 24px;
-  background: #111827;
-  color: white;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+
+  padding: 16px 24px;
+  background: #111827;
+  border-bottom: 1px solid #334155;
+
+  flex-shrink: 0;
 }
 
 .header h1 {
-  font-size: 22px;
   margin: 0;
+  font-size: 22px;
+  font-weight: 700;
 }
 
-.map {
+.header span {
+  font-size: 14px;
+  color: #94a3b8;
+}
+
+.dashboard {
+  display: flex;
   flex: 1;
   min-height: 0;
-}
-
-.maplibregl-popup-content {
-  white-space: pre-line;
-  line-height: 1.6;
+  min-width: 0;
+  gap: 12px;
+  padding: 12px;
 }

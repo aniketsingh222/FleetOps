@@ -11,23 +11,23 @@ let lastFetchedAt = 0;
 let pendingRequest: Promise<Aircraft[]> | null = null;
 
 function hasValidPosition(raw: unknown): raw is unknown[] {
-if (!Array.isArray(raw)) {
-    return false;
-}
+    if (!Array.isArray(raw)) {
+        return false;
+    }
 
-const longitude = raw[5];
-const latitude = raw[6];
+    const longitude = raw[5];
+    const latitude = raw[6];
 
-return (
-    typeof longitude === "number" &&
-    Number.isFinite(longitude) &&
-    longitude >= -180 &&
-    longitude <= 180 &&
-    typeof latitude === "number" &&
-    Number.isFinite(latitude) &&
-    latitude >= -90 &&
-    latitude <= 90
-);
+    return (
+        typeof longitude === "number" &&
+        Number.isFinite(longitude) &&
+        longitude >= -180 &&
+        longitude <= 180 &&
+        typeof latitude === "number" &&
+        Number.isFinite(latitude) &&
+        latitude >= -90 &&
+        latitude <= 90
+    );
 }
 
 function convertAircraft(raw: unknown[]): Aircraft | null {
@@ -69,9 +69,9 @@ function convertAircraft(raw: unknown[]): Aircraft | null {
     if (
         heading !== null &&
         (typeof heading !== "number" || !Number.isFinite(heading))
-        ) {
+    ) {
         return null;
-        }
+    }
     return {
         id,
         callsign: callsign.trim(),
@@ -82,7 +82,7 @@ function convertAircraft(raw: unknown[]): Aircraft | null {
         velocity: velocity as number | null,
         onGround,
         heading: heading as number | null,
-        
+
     };
 }
 
