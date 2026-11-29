@@ -7,4 +7,5 @@ export interface Aircraft {
     altitude: number | null;
     velocity: number | null;
     onGround: boolean;
+    heading: number | null;
 }

@@ -37,6 +37,7 @@ function convertAircraft(raw: unknown[]): Aircraft | null {
     const altitude = raw[7];
     const velocity = raw[9];
     const onGround = raw[8];
+    const heading = raw[10];
 
     if (
         typeof id !== "string" ||
@@ -65,6 +66,12 @@ function convertAircraft(raw: unknown[]): Aircraft | null {
         return null;
     }
 
+    if (
+        heading !== null &&
+        (typeof heading !== "number" || !Number.isFinite(heading))
+        ) {
+        return null;
+        }
     return {
         id,
         callsign: callsign.trim(),
@@ -73,7 +80,9 @@ function convertAircraft(raw: unknown[]): Aircraft | null {
         latitude: raw[6] as number,
         altitude: altitude as number | null,
         velocity: velocity as number | null,
-        onGround
+        onGround,
+        heading: heading as number | null,
+        
     };
 }
 

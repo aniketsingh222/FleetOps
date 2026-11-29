@@ -25,3 +25,8 @@
   flex: 1;
   min-height: 0;
 }
+
+.maplibregl-popup-content {
+  white-space: pre-line;
+  line-height: 1.6;
+}
