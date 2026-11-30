@@ -1,5 +1,5 @@
 import type { Aircraft } from "../types/aircraft";
-
+import { recordAircraftPositions } from "./trajectoryService";
 
 const OPENSKY_URL =
     "https://opensky-network.org/api/states/all?lamin=40&lamax=42&lomin=-75&lomax=-72";
@@ -111,6 +111,8 @@ async function fetchAircraftFromOpenSky(): Promise<Aircraft[]> {
         .filter(hasValidPosition)
         .map(convertAircraft)
         .filter((item): item is Aircraft => item !== null);
+        
+    recordAircraftPositions(aircraft);
 
     return aircraft;
 }
@@ -135,6 +137,7 @@ export async function getAircraft(): Promise<Aircraft[]> {
     console.log("Fetching from OpenSky");
 
     pendingRequest = fetchAircraftFromOpenSky();
+
 
     try {
         const aircraft = await pendingRequest;

@@ -14,3 +14,8 @@ export interface AircraftResponse {
   count: number;
   aircraft: Aircraft[];
 }
+
+export type AircraftFilter =
+  | "all"
+  | "airborne"
+  | "grounded";

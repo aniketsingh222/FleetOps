@@ -1,0 +1,56 @@
+.aircraft-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 12px 24px;
+  background: #111827;
+  border-bottom: 1px solid #334155;
+  flex-shrink: 0;
+}
+
+.aircraft-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 14px;
+}
+
+.aircraft-stats span:nth-child(2) {
+  color: #60a5fa;
+}
+
+.aircraft-stats span:nth-child(3) {
+  color: #fbbf24;
+}
+
+.aircraft-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.aircraft-controls input,
+.aircraft-controls select {
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.aircraft-controls input {
+  width: 240px;
+  max-width: 100%;
+}
+
+.aircraft-controls input:focus,
+.aircraft-controls select:focus {
+  outline: 1px solid #60a5fa;
+}
+
+.aircraft-count {
+  font-size: 13px;
+  color: #94a3b8;
+}

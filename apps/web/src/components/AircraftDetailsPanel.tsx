@@ -1,17 +1,21 @@
 import type { Aircraft } from "../types/aircraft";
 import "./AircraftDetailsPanel.css";
+import type { TrajectoryPoint } from "../types/trajectory";
+import { calculateTrajectoryStats } from "../utils/trajectoryStats";
 
 interface AircraftDetailsPanelProps {
-    aircraft: Aircraft;
-    onClose: () => void;
+  aircraft: Aircraft;
+  trajectory: TrajectoryPoint[];
+  onClose: () => void;
 
 }
 
 export default function AircraftDetailsPanel({
   aircraft,
+  trajectory,
   onClose,
 }: AircraftDetailsPanelProps) {
-
+  const stats = calculateTrajectoryStats(trajectory);
   return (
     <aside className="aircraft-panel">
       <div className="panel-header">
@@ -27,6 +31,18 @@ export default function AircraftDetailsPanel({
       </p>
 
       <dl>
+        <dt>Recorded positions</dt>
+        <dd>{stats.pointCount}</dd>
+
+        <dt>Tracking duration</dt>
+        <dd>
+          {stats.durationMinutes.toFixed(1)} min
+        </dd>
+
+        <dt>Recorded distance</dt>
+        <dd>
+          {stats.distanceKm.toFixed(2)} km
+        </dd>
         <dt>ICAO24 identifier</dt>
         <dd>{aircraft.id}</dd>
 
