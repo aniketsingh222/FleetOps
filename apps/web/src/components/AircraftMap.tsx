@@ -1,225 +1,104 @@
-import { useEffect, useRef, useState } from "react";
-import { Map, NavigationControl, setWorkerUrl, GeoJSONSource, } from "maplibre-gl";
-import type { MapLayerMouseEvent, ExpressionSpecification } from "maplibre-gl";
+import { useEffect, useState } from "react";
+import { GeoJSONSource } from "maplibre-gl";
+import { useMap } from "../features/map/hooks/useMap";
 import type { Aircraft } from "../types/aircraft";
-import { mapConfig } from "../config/mapConfig";
 import { aircraftTheme } from "../config/aircraftTheme";
-import { toAircraftGeoJSON } from "../utils/aircraftGeoJSON";
 import type { TrajectoryPoint } from "../types/trajectory";
 import { toTrajectoryGeoJSON } from "../utils/trajectoryGeoJSON";
+import type { Ship } from "../types/ship";
+import { shipTheme } from "../config/shipTheme";
+import shipIcon from "../assets/ship/ship.svg";
+import { useAircraftLayer } from "../features/map/hooks/useAircraftLayer";
+
+import { addAircraftLayer } from "../features/map/layers/aircraftLayer";
+import { addTrajectoryLayer } from "../features/map/layers/trajectoryLayer";
+import { addShipLayer } from "../features/map/layers/shipLayer";
+import { useShipLayer } from "../features/map/hooks/useShipLayer";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./AircraftMap.css";
 
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-
-setWorkerUrl(workerUrl);
 
 interface AircraftMapProps {
     aircraft: Aircraft[];
+    ships: Ship[];
     selectedAircraftId: string | null;
     trajectory: TrajectoryPoint[];
     onAircraftSelect: (id: string) => void;
+    selectedShipId: string | null;
+    onShipSelect: (id: string) => void;
 }
 
 export default function AircraftMap({
     aircraft,
+    ships,
     selectedAircraftId,
+    selectedShipId,
     trajectory,
     onAircraftSelect,
+    onShipSelect
 }: AircraftMapProps) {
-    const mapContainer = useRef<HTMLDivElement | null>(null);
 
-    const mapRef = useRef<Map | null>(null);
+    const { mapContainer, mapRef, ready } = useMap();
 
     const [mapReady, setMapReady] = useState(false);
+    const [shipsReady, setShipsReady] = useState(false);
 
     useEffect(() => {
-        if (!mapContainer.current) return;
+
+        const map = mapRef.current;
+
+        if (!ready || !map) return;
 
         let cancelled = false;
+        const image = new Image(
+            aircraftTheme.iconWidth,
+            aircraftTheme.iconHeight
+        );
 
-        const map = new Map({
-            ...mapConfig,
-            container: mapContainer.current,
-        });
+        image.onload = () => {
+            if (cancelled) return;
 
-        mapRef.current = map;
-        const resizeObserver = new ResizeObserver(() => {
-            map.resize();
-        });
+            addTrajectoryLayer(map);
+            addAircraftLayer(map, image);
 
-        resizeObserver.observe(mapContainer.current);
+            setMapReady(true);
+        };
 
-        map.addControl(new NavigationControl());
 
-        map.on("load", () => {
-            const image = new Image(
-                aircraftTheme.iconWidth,
-                aircraftTheme.iconHeight
-            );
+        const vesselImage = new Image(
+            shipTheme.icon.width,
+            shipTheme.icon.height
+        );
 
-            image.onload = () => {
-                if (cancelled) return;
+        vesselImage.onload = () => {
 
-                map.addImage("airplane", image, {
-                    sdf: true,
-                });
+            if (cancelled) return;
 
-                map.addSource("aircraft", {
-                    type: "geojson",
-                    data: toAircraftGeoJSON([]),
-                });
-                map.addSource("aircraft-trajectory", {
-                    type: "geojson",
-                    data: toTrajectoryGeoJSON([]),
-                });
+            addShipLayer(map, vesselImage);
 
-                map.addLayer({
-                    id: "aircraft-trajectory-line",
-                    type: "line",
-                    source: "aircraft-trajectory",
+            setShipsReady(true);
+        };
 
-                    layout: {
-                        "line-join": "round",
-                        "line-cap": "round",
-                    },
+        vesselImage.onerror = () => {
+            console.error("Failed to load ship icon");
+        };
+        vesselImage.src = shipIcon;
 
-                    paint: {
-                        "line-color": aircraftTheme.trajectory.color,
-                        "line-width": aircraftTheme.trajectory.width,
-                        "line-opacity": aircraftTheme.trajectory.opacity,
-                    },
-                });
-
-                map.addLayer({
-                    id: "aircraft-points",
-                    type: "symbol",
-                    source: "aircraft",
-
-                    layout: {
-                        "icon-image": "airplane",
-                        "icon-size": aircraftTheme.iconSize,
-                        "icon-rotate": [
-                            "coalesce",
-                            ["get", "heading"],
-                            0,
-                        ],
-                        "icon-rotation-alignment": "map",
-                        "icon-allow-overlap": true,
-                    },
-
-                    paint: {
-                        "icon-color": [
-                            "case",
-                            ["get", "onGround"],
-                            aircraftTheme.colors.grounded,
-                            aircraftTheme.colors.airborne,
-                        ],
-                        "icon-halo-color": aircraftTheme.colors.halo,
-                        "icon-halo-width": aircraftTheme.haloWidth,
-                        "icon-halo-blur": aircraftTheme.haloBlur,
-                    },
-                });
-
-                setMapReady(true);
-            };
-
-            image.onerror = () => {
-                console.error("Failed to load airplane icon");
-            };
-
-            image.src = aircraftTheme.icon;
-        });
+        image.onerror = () => {
+            console.error("Failed to load airplane icon");
+        };
+        image.src = aircraftTheme.icon;
 
         return () => {
             cancelled = true;
-            resizeObserver.disconnect();
-            mapRef.current = null;
-            map.remove();
-        };
-    }, []);
-
-    useEffect(() => {
-        if (!mapReady || !mapRef.current) return;
-
-        const source = mapRef.current.getSource("aircraft");
-
-        if (source instanceof GeoJSONSource) {
-            source.setData(toAircraftGeoJSON(aircraft));
-        }
-    }, [aircraft, mapReady]);
-
-    useEffect(() => {
-        const map = mapRef.current;
-
-        if (!mapReady || !map) return;
-
-        function handleClick(event: MapLayerMouseEvent) {
-            const feature = event.features?.[0];
-
-            const id = feature?.properties?.id;
-
-            if (typeof id === "string") {
-                console.log("Selected aircraft ID:", id);
-                onAircraftSelect(id);
-            }
-        }
-
-        const handleMouseEnter = () => {
-            map.getCanvas().style.cursor = "pointer";
+            image.onload = null;
+            image.onerror = null;
+            vesselImage.onload = null;
+            vesselImage.onerror = null;
         };
 
-        const handleMouseLeave = () => {
-            map.getCanvas().style.cursor = "";
-        };
-
-        map.on("click", "aircraft-points", handleClick);
-        map.on("mouseenter", "aircraft-points", handleMouseEnter);
-        map.on("mouseleave", "aircraft-points", handleMouseLeave);
-
-        return () => {
-            map.off("click", "aircraft-points", handleClick);
-            map.off("mouseenter", "aircraft-points", handleMouseEnter);
-            map.off("mouseleave", "aircraft-points", handleMouseLeave);
-        };
-    }, [mapReady, onAircraftSelect]);
-
-    useEffect(() => {
-        const map = mapRef.current;
-
-        if (!mapReady || !map) return;
-
-        const isSelected: ExpressionSpecification = [
-            "==",
-            ["get", "id"],
-            selectedAircraftId ?? "",
-        ] as const;
-
-        map.setPaintProperty(
-            "aircraft-points",
-            "icon-color",
-            [
-                "case",
-                isSelected,
-                aircraftTheme.colors.selected,
-                ["get", "onGround"],
-                aircraftTheme.colors.grounded,
-                aircraftTheme.colors.airborne,
-            ]
-        );
-
-        map.setLayoutProperty(
-            "aircraft-points",
-            "icon-size",
-            [
-                "case",
-                isSelected,
-                aircraftTheme.selectedIconSize,
-                aircraftTheme.iconSize,
-            ]
-        );
-    }, [selectedAircraftId, mapReady]);
+    }, [ready, mapRef]);
 
     useEffect(() => {
         const map = mapRef.current;
@@ -232,6 +111,22 @@ export default function AircraftMap({
             source.setData(toTrajectoryGeoJSON(trajectory));
         }
     }, [trajectory, mapReady]);
+
+    useAircraftLayer(
+        mapRef,
+        mapReady,
+        aircraft,
+        selectedAircraftId,
+        onAircraftSelect
+    );
+
+    useShipLayer(
+        mapRef,
+        shipsReady,
+        ships,
+        selectedShipId,
+        onShipSelect
+    );
 
     return <div ref={mapContainer} className="map" />;
 }

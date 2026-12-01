@@ -1,6 +1,7 @@
 import express from "express";
 import { getAircraft } from "./services/opensky";
 import { getAircraftTrajectory } from "./services/trajectoryService";
+import { connectAISStream, getShips } from "./services/aisstream";
 
 const app = express();
 const PORT = 4000;
@@ -55,8 +56,15 @@ app.get("/api/info", (req, res) => {
     })
 });
 
+app.get("/api/ships", (_req, res) => {
+    const ships = getShips();
+
+    return res.json(ships);
+});
+
 app.listen(PORT, () => {
-    console.log("FleetOps API is running")
+    console.log(`FleetOps API is running on port ${PORT}`);
+    connectAISStream();
 });
 
 

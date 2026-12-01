@@ -5,13 +5,16 @@ import AircraftDetailsPanel from "./components/AircraftDetailsPanel";
 import AircraftToolbar from "./components/AircraftToolbar";
 import type { AircraftFilter } from "./types/aircraft";
 import { useTrajectory } from "./hooks/useTrajectory";
-
+import { useShips } from "./hooks/useShips";
+import ShipDetailsPanel from "./components/ShipDetailsPanel";
 import "./App.css";
 
 function App() {
 
   const { aircraft, loading, error, lastUpdated } = useAircraft();
+  const { ships, loading: shipsLoading, error: shipsError, lastUpdated: shipsLastUpdated } = useShips();
   const [selectedAircraftId, setSelectedAircraftId] = useState<string | null>(null);
+  const [selectedShipId, setSelectedShipId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<AircraftFilter>("all");
 
@@ -38,10 +41,21 @@ function App() {
   }, [aircraft, search, filter]);
 
   const selectedAircraft = visibleAircraft.find((plane) => plane.id === selectedAircraftId);
+  const selectedShip = ships.find(ship => ship.id === selectedShipId);
+
   const { points, error: trajectoryError } = useTrajectory(
     selectedAircraft?.id ?? null,
     lastUpdated
   );
+  function handleAircraftSelect(id: string) {
+    setSelectedShipId(null);
+    setSelectedAircraftId(id);
+  }
+
+  function handleShipSelect(id: string) {
+    setSelectedAircraftId(null);
+    setSelectedShipId(id);
+  }
   return (
     <div className="app">
 
@@ -61,6 +75,23 @@ function App() {
         {lastUpdated && (
           <span>
             Updated: {lastUpdated.toLocaleTimeString()}
+          </span>
+        )}
+        <span>Ships: {ships.length}</span>
+
+        {shipsLoading && (
+          <span>Loading ships...</span>
+        )}
+
+        {shipsError && (
+          <span>Ship error: {shipsError}</span>
+        )}
+
+        {shipsLastUpdated && (
+          <span>
+            Ships updated: {
+              new Date(shipsLastUpdated).toLocaleTimeString()
+            }
           </span>
         )}
       </header>
@@ -83,9 +114,12 @@ function App() {
       <main className="dashboard">
         <AircraftMap
           aircraft={visibleAircraft}
+          ships={ships}
           selectedAircraftId={selectedAircraft?.id ?? null}
-          trajectory = {points}
-          onAircraftSelect={setSelectedAircraftId}
+          selectedShipId={selectedShip?.id ?? null}
+          trajectory={points}
+          onAircraftSelect={handleAircraftSelect}
+          onShipSelect={handleShipSelect}
         />
 
         {selectedAircraft && (
@@ -93,6 +127,12 @@ function App() {
             aircraft={selectedAircraft}
             trajectory={points}
             onClose={() => setSelectedAircraftId(null)}
+          />
+        )}
+        {selectedShip && (
+          <ShipDetailsPanel
+            ship={selectedShip}
+            onClose={() => setSelectedShipId(null)}
           />
         )}
       </main>
