@@ -1,0 +1,51 @@
+.fleet-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    background: #111827;
+    border-bottom: 1px solid #334155;
+}
+
+.fleet-toolbar button {
+    padding: 9px 16px;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    background: #1e293b;
+    color: #94a3b8;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.fleet-toolbar button:hover {
+    background: #334155;
+}
+
+.fleet-toolbar button.active {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: white;
+}
+.fleet-search {
+    margin-left: auto;
+    width: 300px;
+    min-width: 0;
+    padding: 10px 14px;
+    background: #1e293b;
+    color: white;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    outline: none;
+}
+
+.fleet-search:focus {
+    border-color: #2563eb;
+}
+
+.fleet-search::placeholder {
+    color: #94a3b8;
+}
+
+.fleet-toolbar {
+    flex-wrap: wrap;
+}

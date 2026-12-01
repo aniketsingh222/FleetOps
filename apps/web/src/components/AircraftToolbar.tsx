@@ -2,24 +2,20 @@ import type { AircraftFilter } from "../types/aircraft";
 import "./AircraftToolbar.css";
 
 interface AircraftToolbarProps {
-  search: string;
   filter: AircraftFilter;
   totalCount: number;
   airborneCount: number;
   groundedCount: number;
   visibleCount: number;
-  onSearchChange: (value: string) => void;
   onFilterChange: (value: AircraftFilter) => void;
 }
 
 export default function AircraftToolbar({
-  search,
   filter,
   totalCount,
   airborneCount,
   groundedCount,
   visibleCount,
-  onSearchChange,
   onFilterChange,
 }: AircraftToolbarProps) {
   return (
@@ -31,15 +27,7 @@ export default function AircraftToolbar({
       </div>
 
       <div className="aircraft-controls">
-        <input
-          type="search"
-          placeholder="Search callsign or ICAO24"
-          aria-label="Search aircraft"
-          value={search}
-          onChange={(event) =>
-            onSearchChange(event.target.value)
-          }
-        />
+
 
         <select
           aria-label="Filter aircraft"

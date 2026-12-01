@@ -1,0 +1,1 @@
+export type FleetFilter = "all" | "aircraft" | "ships";
