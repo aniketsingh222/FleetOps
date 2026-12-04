@@ -1,13 +1,14 @@
 import type { Aircraft } from "../types/aircraft";
 import { recordAircraftPositions } from "./trajectoryService";
+import { redis } from "../config/redis";
 
 const OPENSKY_URL =
     "https://opensky-network.org/api/states/all?lamin=40&lamax=42&lomin=-75&lomax=-72";
 
-const CACHE_TTL_MS = 300_000;
+const CACHE_KEY = "fleetops:aircraft:snapshot";
 
-let cachedAircraft: Aircraft[] | null = null;
-let lastFetchedAt = 0;
+const CACHE_TTL_SECONDS = 300;
+
 let pendingRequest: Promise<Aircraft[]> | null = null;
 
 function hasValidPosition(raw: unknown): raw is unknown[] {
@@ -111,41 +112,65 @@ async function fetchAircraftFromOpenSky(): Promise<Aircraft[]> {
         .filter(hasValidPosition)
         .map(convertAircraft)
         .filter((item): item is Aircraft => item !== null);
-        
-    recordAircraftPositions(aircraft);
+
+    await recordAircraftPositions(aircraft);
 
     return aircraft;
 }
 
+async function getCachedAircraft(): Promise<Aircraft[] | null> {
+
+    const cached = await redis.get(CACHE_KEY);
+
+    if (cached === null) {
+        return null;
+    }
+
+    return JSON.parse(cached) as Aircraft[];
+}
+
+async function cacheAircraft(
+    aircraft: Aircraft[]
+): Promise<void> {
+
+    await redis.set(
+        CACHE_KEY,
+        JSON.stringify(aircraft),
+        {
+            EX: CACHE_TTL_SECONDS
+        }
+    );
+}
+
 
 export async function getAircraft(): Promise<Aircraft[]> {
-    const now = Date.now();
-
-    if (
-        cachedAircraft !== null &&
-        now - lastFetchedAt < CACHE_TTL_MS
-    ) {
-        console.log("Cache hit");
-        return cachedAircraft;
-    }
 
     if (pendingRequest !== null) {
         console.log("Reusing pending request");
         return pendingRequest;
     }
 
-    console.log("Fetching from OpenSky");
+    pendingRequest = (async () => {
 
-    pendingRequest = fetchAircraftFromOpenSky();
+        const cached = await getCachedAircraft();
 
+        if (cached !== null) {
+            console.log("Redis cache hit");
+            return cached;
+        }
 
-    try {
-        const aircraft = await pendingRequest;
+        console.log("Redis cache miss - fetching from OpenSky");
 
-        cachedAircraft = aircraft;
-        lastFetchedAt = Date.now();
+        const aircraft = await fetchAircraftFromOpenSky();
+
+        await cacheAircraft(aircraft);
 
         return aircraft;
+
+    })();
+
+    try {
+        return await pendingRequest;
     } finally {
         pendingRequest = null;
     }

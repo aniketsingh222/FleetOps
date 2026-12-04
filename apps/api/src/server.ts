@@ -1,12 +1,21 @@
 import express from "express";
 import { getAircraft } from "./services/opensky";
 import { getAircraftTrajectory } from "./services/trajectoryService";
-import { connectAISStream, getShips } from "./services/aisstream";
+import { connectAISStream, disconnectAISStream, getShips, restoreShips } from "./services/aisstream";
 import { getShipTrajectory } from "./services/shipTrajectoryService";
-import { connectRedis } from "./config/redis";
+import { connectRedis, disconnectRedis } from "./config/redis";
+import type { Server } from "node:http";
+import {
+    initializeFleetSocket,
+    closeFleetSocket
+} from "./websocket/fleetSocket";
 
 const app = express();
 const PORT = 4000;
+
+let server: Server | null = null;
+
+let isShuttingDown = false;
 
 app.get("/", (req, res) => {
     console.log("GET / route was called");
@@ -30,22 +39,34 @@ app.get("/api/aircraft", async (req, res) => {
     }
 });
 
-app.get("/api/aircraft/:id/trajectory", (req, res) => {
+app.get("/api/aircraft/:id/trajectory", async (req, res) => {
+
     const aircraftId = req.params.id.toLowerCase();
 
     if (!/^[0-9a-f]{6}$/.test(aircraftId)) {
         return res.status(400).json({
-            error: "Invalid ICAO24 identifier",
+            error: "Invalid ICAO24 identifier"
         });
     }
 
-    const points = getAircraftTrajectory(aircraftId);
+    try {
 
-    return res.json({
-        aircraftId,
-        count: points.length,
-        points,
-    });
+        const points = await getAircraftTrajectory(aircraftId);
+
+        return res.json({
+            aircraftId,
+            count: points.length,
+            points
+        });
+
+    } catch (error) {
+
+        console.error("Aircraft trajectory request failed:", error);
+
+        return res.status(503).json({
+            error: "Unable to retrieve aircraft trajectory"
+        });
+    }
 });
 
 app.get("/api/info", (req, res) => {
@@ -64,7 +85,7 @@ app.get("/api/ships", (_req, res) => {
     return res.json(ships);
 });
 
-app.get("/api/ships/:id/trajectory", (req, res) => {
+app.get("/api/ships/:id/trajectory", async (req, res) => {
 
     const shipId = req.params.id;
 
@@ -74,31 +95,142 @@ app.get("/api/ships/:id/trajectory", (req, res) => {
         });
     }
 
-    const points = getShipTrajectory(shipId);
+    try {
 
-    return res.json({
-        shipId,
-        count: points.length,
-        points
-    });
+        const points = await getShipTrajectory(shipId);
+
+        return res.json({
+            shipId,
+            count: points.length,
+            points
+        });
+
+    } catch (error) {
+
+        console.error("Ship trajectory request failed:", error);
+
+        return res.status(503).json({
+            error: "Unable to retrieve ship trajectory"
+        });
+    }
 });
 
 async function startServer(): Promise<void> {
 
     await connectRedis();
 
-    app.listen(PORT, () => {
+    if (isShuttingDown) {
+        return;
+    }
 
-        console.log(`FleetOps API is running on port ${PORT}`);
+    await restoreShips();
+
+    if (isShuttingDown) {
+        return;
+    }
+
+    server = app.listen(PORT, (error?: Error) => {
+
+        if (error) {
+
+            console.error("HTTP server startup failed:", error);
+
+            void shutdown("STARTUP_FAILURE");
+
+            return;
+        }
+
+        console.log(
+            `FleetOps API is running on port ${PORT}`
+        );
 
         connectAISStream();
-
     });
+    initializeFleetSocket(server);
+}
+async function shutdown(signal: string): Promise<void> {
+
+    if (isShuttingDown) {
+        return;
+    }
+
+    isShuttingDown = true;
+
+    console.log(`Received ${signal}. Shutting down...`);
+
+    const forceShutdown = setTimeout(() => {
+
+        console.error("Shutdown timed out");
+
+        process.exit(1);
+
+    }, 10000);
+
+    forceShutdown.unref();
+
+    try {
+
+        const httpClosed = new Promise<void>(
+            (resolve, reject) => {
+
+                if (server === null) {
+                    resolve();
+                    return;
+                }
+
+                server.close((error) => {
+
+                    if (error) {
+                        reject(error);
+                    } else {
+                        resolve();
+                    }
+                });
+            }
+        );
+
+        disconnectAISStream();
+
+        await closeFleetSocket();
+
+        await httpClosed;
+
+        console.log("HTTP server closed");
+
+        await disconnectRedis();
+
+        console.log("Graceful shutdown complete");
+
+        clearTimeout(forceShutdown);
+
+        process.exit(0);
+
+    } catch (error) {
+
+        console.error("Shutdown failed:", error);
+
+        clearTimeout(forceShutdown);
+
+        process.exit(1);
+    }
 }
 
-startServer().catch((error) => {
-    console.error("Server startup failed:", error);
-    process.exit(1);
+process.on("SIGINT", () => {
+
+    void shutdown("SIGINT");
 });
 
+process.on("SIGTERM", () => {
 
+    void shutdown("SIGTERM");
+});
+
+startServer().catch((error) => {
+
+    if (!isShuttingDown) {
+
+        console.error("Server startup failed:", error);
+
+        process.exit(1);
+    }
+});

@@ -1,46 +1,51 @@
+import { redis } from "../config/redis";
+import { RECORD_TRAJECTORY_SCRIPT } from "../scripts/recordTrajectory";
+
 export class TrajectoryStore<T> {
 
-    private readonly trajectories =
-        new Map<string, T[]>();
-
+    private readonly keyPrefix: string;
     private readonly maxPoints: number;
-
-    private readonly isDuplicate: (
-        previous: T,
-        current: T
-    ) => boolean;
+    private readonly ttlSeconds: number;
 
     constructor(
+        keyPrefix: string,
         maxPoints: number,
-        isDuplicate: (previous: T, current: T) => boolean
+        ttlSeconds: number
     ) {
+        this.keyPrefix = keyPrefix;
         this.maxPoints = maxPoints;
-        this.isDuplicate = isDuplicate;
+        this.ttlSeconds = ttlSeconds;
+    }
+    private getKey(id: string): string {
+
+        return `${this.keyPrefix}:${id}`;
+
+    }
+    async record(id: string, point: T): Promise<void> {
+
+        const key = this.getKey(id);
+
+        await redis.eval(RECORD_TRAJECTORY_SCRIPT, {
+            keys: [key],
+
+            arguments: [
+                JSON.stringify(point),
+                String(this.maxPoints),
+                String(this.ttlSeconds)
+            ]
+        });
     }
 
-    record(id: string, point: T): void {
+    async get(id: string): Promise<T[]> {
 
-        const points = this.trajectories.get(id) ?? [];
+        const key = this.getKey(id);
 
-        const lastPoint = points[points.length - 1];
+        const values = await redis.lRange(key, 0, -1);
 
-        if (
-            lastPoint !== undefined &&
-            this.isDuplicate(lastPoint, point)
-        ) {
-            return;
-        }
+        return values.map(
+            (value) => JSON.parse(value) as T
+        );
 
-        points.push(point);
-
-        if (points.length > this.maxPoints) {
-            points.shift();
-        }
-
-        this.trajectories.set(id, points);
     }
 
-    get(id: string): T[] {
-        return [...(this.trajectories.get(id) ?? [])];
-    }
 }

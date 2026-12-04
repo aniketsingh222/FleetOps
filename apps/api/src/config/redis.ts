@@ -6,8 +6,23 @@ const REDIS_URL =
 
 export const redis = createClient({
     url: REDIS_URL,
+
+    disableOfflineQueue: true,
+
+    commandsQueueMaxLength: 1000,
+
     socket: {
-        connectTimeout: 5000
+        connectTimeout: 5000,
+
+        reconnectStrategy: (retries) => {
+
+            const delay = Math.min(
+                1000 * Math.pow(2, retries),
+                30000
+            );
+
+            return delay;
+        }
     }
 });
 
@@ -36,4 +51,20 @@ export async function connectRedis(): Promise<void> {
     const response = await redis.ping();
 
     console.log("Redis connection test:", response);
+}
+
+export async function disconnectRedis(): Promise<void> {
+
+    if (!redis.isOpen) {
+        return;
+    }
+
+    if (redis.isReady) {
+
+        await redis.close();
+
+    } else {
+
+        redis.destroy();
+    }
 }

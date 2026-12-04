@@ -3,36 +3,35 @@ import type { TrajectoryPoint } from "../types/trajectory";
 import { TrajectoryStore } from "./trajectoryStore";
 
 const MAX_POINTS_PER_AIRCRAFT = 60;
+const TRAJECTORY_TTL_SECONDS = 24 * 60 * 60;
 
 const trajectories = new TrajectoryStore<TrajectoryPoint>(
+    "fleetops:trajectory:aircraft",
     MAX_POINTS_PER_AIRCRAFT,
-    (previous, current) =>
-        previous.latitude === current.latitude &&
-        previous.longitude === current.longitude &&
-        previous.altitude === current.altitude
+    TRAJECTORY_TTL_SECONDS
 );
 
-export function recordAircraftPositions(
+export async function recordAircraftPositions(
     aircraft: Aircraft[]
-): void {
+): Promise<void> {
 
     const timestamp = Date.now();
 
-    for (const plane of aircraft) {
-
-        trajectories.record(plane.id, {
-            latitude: plane.latitude,
-            longitude: plane.longitude,
-            altitude: plane.altitude,
-            timestamp
-        });
-
-    }
+    await Promise.all(
+        aircraft.map((plane) =>
+            trajectories.record(plane.id, {
+                latitude: plane.latitude,
+                longitude: plane.longitude,
+                altitude: plane.altitude,
+                timestamp
+            })
+        )
+    );
 }
 
-export function getAircraftTrajectory(
+export async function getAircraftTrajectory(
     aircraftId: string
-): TrajectoryPoint[] {
+): Promise<TrajectoryPoint[]> {
 
     return trajectories.get(aircraftId);
 }

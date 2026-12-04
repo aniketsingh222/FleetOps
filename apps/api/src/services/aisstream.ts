@@ -1,6 +1,7 @@
 import WebSocket from "ws";
 import type { Ship } from "../types/ship";
 import { normalizeShip } from "../utils/normalizeShip";
+import { saveShip, getStoredShips } from "./shipStore";
 import { recordShipPosition } from "./shipTrajectoryService";
 
 const AISSTREAM_URL =
@@ -14,10 +15,16 @@ const MAX_RECONNECT_DELAY = 60_000;
 
 let reconnectDelay = INITIAL_RECONNECT_DELAY;
 let activeSocket: WebSocket | null = null;
+let isShuttingDown = false;
+
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
 const SHIP_TTL_MS = 15 * 60 * 1000;
 
 export function connectAISStream(): void {
+    if (isShuttingDown) {
+        return;
+    }
     if (!API_KEY) {
         console.error("AISSTREAM_API_KEY is missing");
         return;
@@ -59,7 +66,14 @@ export function connectAISStream(): void {
             const isNewShip = !ships.has(ship.id);
 
             ships.set(ship.id, ship);
-            recordShipPosition(ship);
+
+            void recordShipPosition(ship).catch((error) => {
+                console.error("Failed to record ship trajectory:", error);
+            });
+
+            void saveShip(ship).catch((error) => {
+                console.error("Failed to persist ship:", error);
+            });
 
             if (isNewShip) {
                 console.log(
@@ -81,6 +95,7 @@ export function connectAISStream(): void {
     });
 
     socket.on("close", (code, reason) => {
+
         activeSocket = null;
 
         console.log(
@@ -88,6 +103,10 @@ export function connectAISStream(): void {
             code,
             reason.toString()
         );
+
+        if (isShuttingDown) {
+            return;
+        }
 
         const delay = reconnectDelay;
 
@@ -100,8 +119,12 @@ export function connectAISStream(): void {
             MAX_RECONNECT_DELAY
         );
 
-        setTimeout(() => {
+        reconnectTimer = setTimeout(() => {
+
+            reconnectTimer = null;
+
             connectAISStream();
+
         }, delay);
     });
 }
@@ -115,4 +138,46 @@ export function getShips(): Ship[] {
     }
 
     return Array.from(ships.values());
+}
+
+export async function restoreShips(): Promise<void> {
+
+    const storedShips = await getStoredShips();
+
+    const now = Date.now();
+
+    for (const ship of storedShips) {
+
+        if (now - ship.lastSeen > SHIP_TTL_MS) {
+            continue;
+        }
+
+        ships.set(ship.id, ship);
+    }
+
+    console.log(
+        "Restored vessels from Redis:",
+        ships.size
+    );
+}
+
+export function disconnectAISStream(): void {
+
+    isShuttingDown = true;
+
+    if (reconnectTimer !== null) {
+
+        clearTimeout(reconnectTimer);
+
+        reconnectTimer = null;
+    }
+
+    if (activeSocket !== null) {
+
+        activeSocket.terminate();
+
+        activeSocket = null;
+    }
+
+    console.log("AISStream stopped");
 }
