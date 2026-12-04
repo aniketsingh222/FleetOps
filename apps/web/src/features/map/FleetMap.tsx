@@ -7,6 +7,13 @@ import { useMapLayers } from "./hooks/useMapLayers";
 import { useAircraftLayer } from "./hooks/useAircraftLayer";
 import { useShipLayer } from "./hooks/useShipLayer";
 import { useTrajectoryLayer } from "./hooks/useTrajectoryLayer";
+import type {
+    ShipTrajectoryPoint
+} from "../../types/trajectory";
+
+import {
+    useShipTrajectoryLayer
+} from "./hooks/useShipTrajectoryLayer";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./FleetMap.css";
@@ -20,6 +27,7 @@ interface FleetMapProps {
     trajectory: TrajectoryPoint[];
     onAircraftSelect: (id: string) => void;
     onShipSelect: (id: string) => void;
+    shipTrajectory: ShipTrajectoryPoint[];
 }
 
 export default function FleetMap({
@@ -29,7 +37,8 @@ export default function FleetMap({
     selectedShipId,
     trajectory,
     onAircraftSelect,
-    onShipSelect
+    onShipSelect,
+    shipTrajectory,
 }: FleetMapProps) {
 
     const { mapContainer, mapRef, ready } = useMap();
@@ -57,6 +66,11 @@ export default function FleetMap({
         mapRef,
         aircraftReady,
         trajectory
+    );
+    useShipTrajectoryLayer(
+        mapRef,
+        shipsReady,
+        shipTrajectory
     );
 
     return <div ref={mapContainer} className="map" />;

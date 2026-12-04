@@ -11,6 +11,9 @@ import { loadMapImage } from "../utils/loadMapImage";
 import { addAircraftLayer } from "../layers/aircraftLayer";
 import { addShipLayer } from "../layers/shipLayer";
 import { addTrajectoryLayer } from "../layers/trajectoryLayer";
+import {
+    addShipTrajectoryLayer
+} from "../layers/shipTrajectoryLayer";
 
 export function useMapLayers(
     mapRef: RefObject<Map | null>,
@@ -55,6 +58,7 @@ export function useMapLayers(
                 );
 
                 if (cancelled || !map) return;
+                addShipTrajectoryLayer(map);
 
                 addShipLayer(map, image);
 

@@ -10,3 +10,16 @@ export interface TrajectoryResponse {
   count: number;
   points: TrajectoryPoint[];
 }
+
+export interface ShipTrajectoryPoint {
+    latitude: number;
+    longitude: number;
+    speed: number | null;
+    timestamp: number;
+}
+
+export interface ShipTrajectoryResponse {
+    shipId: string;
+    count: number;
+    points: ShipTrajectoryPoint[];
+}

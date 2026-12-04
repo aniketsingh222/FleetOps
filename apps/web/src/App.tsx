@@ -11,6 +11,10 @@ import FleetMap from "./features/map/FleetMap";
 import FleetToolbar from "./components/FleetToolbar";
 import type { FleetFilter } from "./types/fleet";
 import { filterAircraft, filterShips } from "./utils/fleetFilters";
+import type { ShipFilter } from "./types/ship";
+import ShipToolbar from "./components/ShipToolbar";
+import { getShipStats } from "./utils/shipStats";
+import { useShipTrajectory } from "./hooks/useShipTrajectory";
 
 function App() {
 
@@ -21,6 +25,7 @@ function App() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<AircraftFilter>("all");
   const [fleetFilter, setFleetFilter] = useState<FleetFilter>("all");
+  const [shipFilter, setShipFilter] = useState<ShipFilter>("all");
   const totalCount = aircraft.length;
   const airborneCount = aircraft.filter((plane) => !plane.onGround).length;
   const groundedCount = totalCount - airborneCount;
@@ -44,10 +49,8 @@ function App() {
   }, [aircraft, search, filter]);
 
   const visibleShips = useMemo(() => {
-
-    return filterShips(ships, search);
-
-  }, [ships, search]);
+    return filterShips(ships, search, shipFilter);
+  }, [ships, search, shipFilter]);
 
 
   const filteredAircraft =
@@ -58,10 +61,17 @@ function App() {
 
   const selectedAircraft = visibleAircraft.find((plane) => plane.id === selectedAircraftId);
   const selectedShip = ships.find(ship => ship.id === selectedShipId);
+  const shipStats = useMemo(() => {
+    return getShipStats(ships);
+  }, [ships]);
 
   const { points, error: trajectoryError } = useTrajectory(
     selectedAircraft?.id ?? null,
     lastUpdated
+  );
+  const { points: shipTrajectory, error: shipTrajectoryError } = useShipTrajectory(
+    selectedShip?.id ?? null,
+    shipsLastUpdated
   );
   function handleAircraftSelect(id: string) {
     setSelectedShipId(null);
@@ -80,7 +90,7 @@ function App() {
       )}
       <header className="header">
         <h1>FleetOps</h1>
-        <span>Aircraft Tracking</span>
+        <span>Fleet Tracking</span>
 
         <span>{aircraft.length} aircraft</span>
 
@@ -127,17 +137,33 @@ function App() {
           setSelectedShipId(null);
         }}
       />
-      <AircraftToolbar
-        filter={filter}
-        totalCount={totalCount}
-        airborneCount={airborneCount}
-        groundedCount={groundedCount}
-        visibleCount={visibleAircraft.length}
-        onFilterChange={(value) => {
-          setFilter(value);
-          setSelectedAircraftId(null);
-        }}
-      />
+      {fleetFilter !== "ships" && (
+        <AircraftToolbar
+          filter={filter}
+          totalCount={totalCount}
+          airborneCount={airborneCount}
+          groundedCount={groundedCount}
+          visibleCount={filteredAircraft.length}
+          onFilterChange={(value) => {
+            setFilter(value);
+            setSelectedAircraftId(null);
+          }}
+        />
+      )}
+      {fleetFilter !== "aircraft" && (
+        <ShipToolbar
+          filter={shipFilter}
+          totalCount={shipStats.total}
+          movingCount={shipStats.moving}
+          stationaryCount={shipStats.stationary}
+          unknownCount={shipStats.unknown}
+          visibleCount={filteredShips.length}
+          onFilterChange={(value) => {
+            setShipFilter(value);
+            setSelectedShipId(null);
+          }}
+        />
+      )}
       <main className="dashboard">
         <FleetMap
           aircraft={filteredAircraft}
@@ -145,8 +171,10 @@ function App() {
           selectedAircraftId={selectedAircraft?.id ?? null}
           selectedShipId={selectedShip?.id ?? null}
           trajectory={points}
+          shipTrajectory={shipTrajectory}
           onAircraftSelect={handleAircraftSelect}
           onShipSelect={handleShipSelect}
+
         />
 
         {selectedAircraft && (
@@ -160,8 +188,11 @@ function App() {
           <ShipDetailsPanel
             ship={selectedShip}
             onClose={() => setSelectedShipId(null)}
+            trajectory={shipTrajectory}
+            trajectoryError={shipTrajectoryError}
           />
         )}
+
       </main>
 
     </div>

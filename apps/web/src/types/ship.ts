@@ -8,3 +8,9 @@ export interface Ship {
     heading: number | null;
     lastSeen: number;
 }
+
+export type ShipFilter =
+    | "all"
+    | "moving"
+    | "stationary"
+    | "unknown";

@@ -1,15 +1,27 @@
 import type { Ship } from "../types/ship";
 import "./ShipDetailsPanel.css";
+import type {
+    ShipTrajectoryPoint
+} from "../types/trajectory";
+
+import {
+    getShipTrajectoryStats
+} from "../utils/shipTrajectoryStats";
 
 interface ShipDetailsPanelProps {
     ship: Ship;
     onClose: () => void;
+    trajectory: ShipTrajectoryPoint[];
+    trajectoryError: string | null;
 }
 
 export default function ShipDetailsPanel({
     ship,
-    onClose
+    onClose,
+    trajectory,
+    trajectoryError,
 }: ShipDetailsPanelProps) {
+    const stats = getShipTrajectoryStats(trajectory);
 
     return (
         <aside className="ship-details-panel">
@@ -28,6 +40,39 @@ export default function ShipDetailsPanel({
                 Last received:{" "}
                 {new Date(ship.lastSeen).toLocaleTimeString()}
             </p>
+            <hr />
+
+            <h3>Trajectory</h3>
+
+            <p>Recorded positions: {stats.pointCount}</p>
+
+            <p>
+                Tracking duration: {stats.durationMinutes.toFixed(1)} min
+            </p>
+
+            <p>
+                Recorded distance: {stats.distanceNm.toFixed(2)} nm
+            </p>
+
+            <p>
+                Average recorded speed: {
+                    stats.averageSpeed !== null
+                        ? `${stats.averageSpeed.toFixed(1)} knots`
+                        : "N/A"
+                }
+            </p>
+
+            <p>
+                Maximum recorded speed: {
+                    stats.maxSpeed !== null
+                        ? `${stats.maxSpeed.toFixed(1)} knots`
+                        : "N/A"
+                }
+            </p>
+
+            {trajectoryError && (
+                <p role="alert">{trajectoryError}</p>
+            )}
         </aside>
     );
 }

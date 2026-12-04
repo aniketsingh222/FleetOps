@@ -1,6 +1,8 @@
 import type { Aircraft } from "../types/aircraft";
 import type { Ship } from "../types/ship";
 import type { AircraftFilter } from "../types/aircraft";
+import type { ShipFilter } from "../types/ship";
+import { shipConfig } from "../config/shipConfig";
 
 export function filterAircraft(
     aircraft: Aircraft[],
@@ -29,18 +31,31 @@ export function filterAircraft(
 
 export function filterShips(
     ships: Ship[],
-    search: string
+    search: string,
+    filter: ShipFilter
 ): Ship[] {
 
     const query = search.trim().toLowerCase();
 
     return ships.filter((ship) => {
 
-        return (
+        const matchesSearch =
             (ship.name ?? "")
                 .toLowerCase()
                 .includes(query) ||
-            ship.id.includes(query)
-        );
+            ship.id.includes(query);
+
+        const matchesFilter =
+            filter === "all" ||
+            (filter === "moving" &&
+                ship.speed !== null &&
+                ship.speed > shipConfig.stationarySpeedThreshold) ||
+            (filter === "stationary" &&
+                ship.speed !== null &&
+                ship.speed <= shipConfig.stationarySpeedThreshold) ||
+            (filter === "unknown" &&
+                ship.speed === null);
+
+        return matchesSearch && matchesFilter;
     });
 }

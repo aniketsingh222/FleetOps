@@ -5,3 +5,9 @@ export interface TrajectoryPoint {
   timestamp: number;
 }
 
+export interface ShipTrajectoryPoint {
+    latitude: number;
+    longitude: number;
+    speed: number | null;
+    timestamp: number;
+}

@@ -1,6 +1,7 @@
 import WebSocket from "ws";
 import type { Ship } from "../types/ship";
 import { normalizeShip } from "../utils/normalizeShip";
+import { recordShipPosition } from "./shipTrajectoryService";
 
 const AISSTREAM_URL =
     "wss://stream.aisstream.io/v0/stream";
@@ -58,6 +59,7 @@ export function connectAISStream(): void {
             const isNewShip = !ships.has(ship.id);
 
             ships.set(ship.id, ship);
+            recordShipPosition(ship);
 
             if (isNewShip) {
                 console.log(

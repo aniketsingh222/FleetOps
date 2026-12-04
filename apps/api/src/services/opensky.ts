@@ -4,7 +4,7 @@ import { recordAircraftPositions } from "./trajectoryService";
 const OPENSKY_URL =
     "https://opensky-network.org/api/states/all?lamin=40&lamax=42&lomin=-75&lomax=-72";
 
-const CACHE_TTL_MS = 15_000;
+const CACHE_TTL_MS = 300_000;
 
 let cachedAircraft: Aircraft[] | null = null;
 let lastFetchedAt = 0;
