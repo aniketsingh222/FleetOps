@@ -1,15 +1,10 @@
 import express from "express";
 import { getAircraft } from "./services/opensky";
 import { getAircraftTrajectory } from "./services/trajectoryService";
-import { connectAISStream, disconnectAISStream, getShips, restoreShips } from "./services/aisstream";
 import { getShipTrajectory } from "./services/shipTrajectoryService";
 import { connectRedis, disconnectRedis } from "./config/redis";
 import { getStoredShips } from "./services/shipStore";
 import type { Server } from "node:http";
-import {
-    startAircraftScheduler,
-    stopAircraftScheduler
-} from "./services/aircraftScheduler";
 import {
     initializeFleetSocket,
     closeFleetSocket
@@ -143,7 +138,6 @@ async function startServer(): Promise<void> {
         return;
     }
 
-    await restoreShips();
 
     if (isShuttingDown) {
         return;
@@ -164,8 +158,6 @@ async function startServer(): Promise<void> {
             `FleetOps API is running on port ${PORT}`
         );
 
-        connectAISStream();
-        startAircraftScheduler();
     });
     initializeFleetSocket(server);
 }
@@ -210,9 +202,6 @@ async function shutdown(signal: string): Promise<void> {
             }
         );
 
-        disconnectAISStream();
-
-        await stopAircraftScheduler();
 
         await closeFleetSocket();
 

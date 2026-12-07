@@ -1,7 +1,7 @@
+
 import WebSocket from "ws";
-import type { Ship } from "../types/ship";
 import { normalizeShip } from "../utils/normalizeShip";
-import { saveShip, getStoredShips } from "./shipStore";
+import { saveShip } from "./shipStore";
 import { recordShipPosition } from "./shipTrajectoryService";
 
 const AISSTREAM_URL =
@@ -9,7 +9,6 @@ const AISSTREAM_URL =
 
 const API_KEY = process.env.AISSTREAM_API_KEY;
 
-const ships = new Map<string, Ship>();
 const INITIAL_RECONNECT_DELAY = 5_000;
 const MAX_RECONNECT_DELAY = 60_000;
 
@@ -19,12 +18,11 @@ let isShuttingDown = false;
 
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
-const SHIP_TTL_MS = 15 * 60 * 1000;
-
 export function connectAISStream(): void {
     if (isShuttingDown) {
         return;
     }
+
     if (!API_KEY) {
         console.error("AISSTREAM_API_KEY is missing");
         return;
@@ -35,7 +33,9 @@ export function connectAISStream(): void {
     }
 
     const socket = new WebSocket(AISSTREAM_URL);
+
     activeSocket = socket;
+
     socket.on("open", () => {
         console.log("Connected to AISStream");
 
@@ -51,6 +51,10 @@ export function connectAISStream(): void {
     });
 
     socket.on("message", (data) => {
+        if (isShuttingDown || activeSocket !== socket) {
+            return;
+        }
+
         try {
             const message: unknown = JSON.parse(
                 data.toString()
@@ -62,39 +66,35 @@ export function connectAISStream(): void {
                 return;
             }
 
-            reconnectDelay = INITIAL_RECONNECT_DELAY
-            const isNewShip = !ships.has(ship.id);
-
-            ships.set(ship.id, ship);
+            reconnectDelay = INITIAL_RECONNECT_DELAY;
 
             void recordShipPosition(ship).catch((error) => {
-                console.error("Failed to record ship trajectory:", error);
+                console.error(
+                    "Failed to record ship trajectory:",
+                    error
+                );
             });
 
             void saveShip(ship).catch((error) => {
-                console.error("Failed to persist ship:", error);
-            });
-
-            if (isNewShip) {
-                console.log(
-                    "New vessel:",
-                    ship.name ?? ship.id,
-                    "| Total vessels:",
-                    ships.size
+                console.error(
+                    "Failed to persist ship:",
+                    error
                 );
-            }
+            });
 
         } catch {
             console.error("Invalid AIS message");
         }
     });
 
-
     socket.on("error", (error) => {
         console.error("AISStream error:", error.message);
     });
 
     socket.on("close", (code, reason) => {
+        if (activeSocket !== socket) {
+            return;
+        }
 
         activeSocket = null;
 
@@ -120,63 +120,28 @@ export function connectAISStream(): void {
         );
 
         reconnectTimer = setTimeout(() => {
-
             reconnectTimer = null;
 
             connectAISStream();
-
         }, delay);
     });
 }
-export function getShips(): Ship[] {
-    const now = Date.now();
-
-    for (const [id, ship] of ships) {
-        if (now - ship.lastSeen > SHIP_TTL_MS) {
-            ships.delete(id);
-        }
-    }
-
-    return Array.from(ships.values());
-}
-
-export async function restoreShips(): Promise<void> {
-
-    const storedShips = await getStoredShips();
-
-    const now = Date.now();
-
-    for (const ship of storedShips) {
-
-        if (now - ship.lastSeen > SHIP_TTL_MS) {
-            continue;
-        }
-
-        ships.set(ship.id, ship);
-    }
-
-    console.log(
-        "Restored vessels from Redis:",
-        ships.size
-    );
-}
 
 export function disconnectAISStream(): void {
-
     isShuttingDown = true;
 
     if (reconnectTimer !== null) {
-
         clearTimeout(reconnectTimer);
 
         reconnectTimer = null;
     }
 
     if (activeSocket !== null) {
-
-        activeSocket.terminate();
+        const socket = activeSocket;
 
         activeSocket = null;
+
+        socket.terminate();
     }
 
     console.log("AISStream stopped");
