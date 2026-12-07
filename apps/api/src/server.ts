@@ -1,7 +1,7 @@
 
 import express from "express";
 import type { Server } from "node:http";
-
+import { hostname } from "node:os";
 import { getAircraft } from "./services/opensky";
 import { getAircraftTrajectory } from "./services/trajectoryService";
 import { getShipTrajectory } from "./services/shipTrajectoryService";
@@ -30,9 +30,15 @@ import {
 
 const app = express();
 const PORT = 4000;
-
+const INSTANCE_ID = hostname();
 let server: Server | null = null;
 let isShuttingDown = false;
+
+app.use((_req, res, next) => {
+    res.setHeader("X-Instance-ID", INSTANCE_ID);
+    next();
+});
+
 
 // Root endpoint
 app.get("/", (_req, res) => {
@@ -66,6 +72,7 @@ app.get("/api/aircraft", async (_req, res) => {
         });
     }
 });
+
 
 // Aircraft trajectory endpoint
 app.get("/api/aircraft/:id/trajectory", async (req, res) => {

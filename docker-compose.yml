@@ -1,14 +1,12 @@
+
 services:
   redis:
     image: redis:7.4-alpine
     restart: unless-stopped
-
     ports:
       - "127.0.0.1:6379:6379"
-
     volumes:
       - redis-data:/data
-
     command:
       - redis-server
       - --appendonly
@@ -17,12 +15,50 @@ services:
       - 128mb
       - --maxmemory-policy
       - volatile-ttl
-
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 3s
       retries: 5
+
+  api:
+    image: fleetops-api:local
+    build:
+      context: ./apps/api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    expose:
+      - "4000"
+    command: ["node", "dist/server.js"]
+
+  ingestion:
+    image: fleetops-api:local
+    restart: unless-stopped
+    env_file:
+      - ./apps/api/.env
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: ["node", "dist/ingestion.js"]
+    stop_grace_period: 20s
+
+  web:
+    image: fleetops-web:local
+    build:
+      context: ./apps/web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
 
 volumes:
   redis-data:
