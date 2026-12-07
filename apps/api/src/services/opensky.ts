@@ -1,6 +1,7 @@
 import type { Aircraft } from "../types/aircraft";
 import { recordAircraftPositions } from "./trajectoryService";
 import { redis } from "../config/redis";
+import { publishFleetEvent } from "./fleetEvents";
 
 const OPENSKY_URL =
     "https://opensky-network.org/api/states/all?lamin=40&lamax=42&lomin=-75&lomax=-72";
@@ -153,6 +154,12 @@ export async function refreshAircraft(): Promise<Aircraft[]> {
         const aircraft = await fetchAircraftFromOpenSky();
 
         await cacheAircraft(aircraft);
+
+        try {
+            await publishFleetEvent("aircraft");
+        } catch (error) {
+            console.error("Aircraft event publishing failed:", error);
+        }
 
         return aircraft;
     })();

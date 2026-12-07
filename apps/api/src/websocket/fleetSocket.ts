@@ -9,7 +9,6 @@ interface FleetWebSocket extends WebSocket {
 
 let wss: WebSocketServer | null = null;
 
-const AIRCRAFT_BROADCAST_INTERVAL_MS = 5000;
 
 let aircraftBroadcastTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -19,7 +18,8 @@ let aircraftBroadcastInProgress = false;
 
 let shipBroadcastInProgress = false;
 
-const SHIP_BROADCAST_INTERVAL_MS = 2000;
+const SHIP_RECONCILIATION_INTERVAL_MS = 30000;
+const AIRCRAFT_RECONCILIATION_INTERVAL_MS = 30000;
 
 let shipBroadcastTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -77,7 +77,7 @@ function broadcastMessage(message: FleetMessage): void {
     }
 }
 
-async function broadcastShipUpdates(): Promise<void> {
+export async function broadcastShipUpdates(): Promise<void> {
     if (wss === null || wss.clients.size === 0) {
         previousShipState = null;
         return;
@@ -114,7 +114,7 @@ async function broadcastShipUpdates(): Promise<void> {
     }
 }
 
-async function broadcastAircraftUpdates(): Promise<void> {
+export async function broadcastAircraftUpdates(): Promise<void> {
     if (wss === null || wss.clients.size === 0) {
         previousAircraftState = null;
         return;
@@ -250,11 +250,11 @@ export function initializeFleetSocket(
 
     shipBroadcastTimer = setInterval(() => {
         void broadcastShipUpdates();
-    }, SHIP_BROADCAST_INTERVAL_MS);
+    }, SHIP_RECONCILIATION_INTERVAL_MS);
 
     aircraftBroadcastTimer = setInterval(() => {
         void broadcastAircraftUpdates();
-    }, AIRCRAFT_BROADCAST_INTERVAL_MS);
+    }, AIRCRAFT_RECONCILIATION_INTERVAL_MS);
     console.log("Fleet WebSocket server initialized");
 
     heartbeatTimer = setInterval(

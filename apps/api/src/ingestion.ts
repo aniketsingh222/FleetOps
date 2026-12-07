@@ -5,6 +5,11 @@ import {
 } from "./config/redis";
 
 import {
+    startShipEventBatcher,
+    stopShipEventBatcher
+} from "./services/shipEventBatcher";
+
+import {
     connectAISStream,
     disconnectAISStream
 } from "./services/aisstream";
@@ -24,7 +29,7 @@ async function start(): Promise<void> {
     }
 
     connectAISStream();
-
+    startShipEventBatcher();
     startAircraftScheduler();
 
     console.log("FleetOps ingestion service started");
@@ -48,6 +53,7 @@ async function shutdown(signal: string): Promise<void> {
 
     try {
         disconnectAISStream();
+        stopShipEventBatcher();
 
         await stopAircraftScheduler();
 

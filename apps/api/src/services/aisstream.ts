@@ -3,6 +3,7 @@ import WebSocket from "ws";
 import { normalizeShip } from "../utils/normalizeShip";
 import { saveShip } from "./shipStore";
 import { recordShipPosition } from "./shipTrajectoryService";
+import { markShipsUpdated } from "./shipEventBatcher";
 
 const AISSTREAM_URL =
     "wss://stream.aisstream.io/v0/stream";
@@ -74,13 +75,16 @@ export function connectAISStream(): void {
                     error
                 );
             });
-
-            void saveShip(ship).catch((error) => {
-                console.error(
-                    "Failed to persist ship:",
-                    error
-                );
-            });
+            void saveShip(ship)
+                .then(() => {
+                    markShipsUpdated();
+                })
+                .catch((error) => {
+                    console.error(
+                        "Failed to persist ship:",
+                        error
+                    );
+                });
 
         } catch {
             console.error("Invalid AIS message");
