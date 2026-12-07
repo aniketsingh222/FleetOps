@@ -10,7 +10,7 @@ export interface FleetSnapshotMessage {
     type: "fleet:snapshot";
     timestamp: number;
     ships: Ship[];
-    aircraft: Aircraft[];
+    aircraft: Aircraft[] | null;
 }
 
 export interface ShipsUpdateMessage {
@@ -22,7 +22,7 @@ export interface ShipsUpdateMessage {
 export interface AircraftUpdateMessage {
     type: "aircraft:update";
     timestamp: number;
-    aircraft: Aircraft[];
+    aircraft: Aircraft[] | null;
 }
 
 export interface ErrorMessage {

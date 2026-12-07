@@ -118,7 +118,7 @@ async function fetchAircraftFromOpenSky(): Promise<Aircraft[]> {
     return aircraft;
 }
 
-async function getCachedAircraft(): Promise<Aircraft[] | null> {
+export async function getCachedAircraft(): Promise<Aircraft[] | null> {
 
     const cached = await redis.get(CACHE_KEY);
 

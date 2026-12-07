@@ -10,7 +10,7 @@ import "./App.css";
 import FleetMap from "./features/map/FleetMap";
 import FleetToolbar from "./components/FleetToolbar";
 import type { FleetFilter } from "./types/fleet";
-import { filterAircraft, filterShips } from "./utils/fleetFilters";
+import { filterShips } from "./utils/fleetFilters";
 import type { ShipFilter } from "./types/ship";
 import ShipToolbar from "./components/ShipToolbar";
 import { getShipStats } from "./utils/shipStats";
