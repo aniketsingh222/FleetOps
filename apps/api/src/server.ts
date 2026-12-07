@@ -4,6 +4,7 @@ import { getAircraftTrajectory } from "./services/trajectoryService";
 import { connectAISStream, disconnectAISStream, getShips, restoreShips } from "./services/aisstream";
 import { getShipTrajectory } from "./services/shipTrajectoryService";
 import { connectRedis, disconnectRedis } from "./config/redis";
+import { getStoredShips } from "./services/shipStore";
 import type { Server } from "node:http";
 import {
     startAircraftScheduler,
@@ -90,10 +91,18 @@ app.get("/api/info", (req, res) => {
     })
 });
 
-app.get("/api/ships", (_req, res) => {
-    const ships = getShips();
+app.get("/api/ships", async (_req, res) => {
+    try {
+        const ships = await getStoredShips();
 
-    return res.json(ships);
+        res.json(ships);
+    } catch (error) {
+        console.error("Ship retrieval failed:", error);
+
+        res.status(503).json({
+            error: "Unable to retrieve vessel data"
+        });
+    }
 });
 
 app.get("/api/ships/:id/trajectory", async (req, res) => {

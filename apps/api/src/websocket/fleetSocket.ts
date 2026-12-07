@@ -1,7 +1,7 @@
 import WebSocket, { WebSocketServer } from "ws";
 import type { FleetMessage } from "../types/fleetMessage";
 import type { Server } from "node:http";
-import { getShips } from "../services/aisstream";
+import { getStoredShips } from "../services/shipStore";
 import { getCachedAircraft } from "../services/opensky";
 interface FleetWebSocket extends WebSocket {
     isAlive: boolean;
@@ -16,6 +16,8 @@ let aircraftBroadcastTimer: ReturnType<typeof setInterval> | null = null;
 let previousAircraftState: string | null = null;
 
 let aircraftBroadcastInProgress = false;
+
+let shipBroadcastInProgress = false;
 
 const SHIP_BROADCAST_INTERVAL_MS = 2000;
 
@@ -75,26 +77,41 @@ function broadcastMessage(message: FleetMessage): void {
     }
 }
 
-function broadcastShipUpdates(): void {
+async function broadcastShipUpdates(): Promise<void> {
     if (wss === null || wss.clients.size === 0) {
         previousShipState = null;
         return;
     }
 
-    const ships = getShips();
-    const currentState = JSON.stringify(ships);
-
-    if (currentState === previousShipState) {
+    if (shipBroadcastInProgress) {
         return;
     }
 
-    previousShipState = currentState;
+    shipBroadcastInProgress = true;
 
-    broadcastMessage({
-        type: "ships:update",
-        timestamp: Date.now(),
-        ships
-    });
+    try {
+        const ships = await getStoredShips();
+
+        const currentState = JSON.stringify(ships);
+
+        if (currentState === previousShipState) {
+            return;
+        }
+
+        previousShipState = currentState;
+
+        broadcastMessage({
+            type: "ships:update",
+            timestamp: Date.now(),
+            ships
+        });
+
+    } catch (error) {
+        console.error("Ship broadcast failed:", error);
+
+    } finally {
+        shipBroadcastInProgress = false;
+    }
 }
 
 async function broadcastAircraftUpdates(): Promise<void> {
@@ -131,13 +148,14 @@ async function broadcastAircraftUpdates(): Promise<void> {
         aircraftBroadcastInProgress = false;
     }
 }
-
 async function sendInitialSnapshot(
     socket: WebSocket
 ): Promise<void> {
     try {
-        const aircraft = await getCachedAircraft();
-        const ships = getShips();
+        const [aircraft, ships] = await Promise.all([
+            getCachedAircraft(),
+            getStoredShips()
+        ]);
 
         sendMessage(socket, {
             type: "fleet:snapshot",
@@ -145,6 +163,7 @@ async function sendInitialSnapshot(
             ships,
             aircraft
         });
+
     } catch (error) {
         console.error("Fleet snapshot failed:", error);
 
@@ -229,10 +248,9 @@ export function initializeFleetSocket(
         console.error("Fleet WebSocket server error:", error);
     });
 
-    shipBroadcastTimer = setInterval(
-        broadcastShipUpdates,
-        SHIP_BROADCAST_INTERVAL_MS
-    );
+    shipBroadcastTimer = setInterval(() => {
+        void broadcastShipUpdates();
+    }, SHIP_BROADCAST_INTERVAL_MS);
 
     aircraftBroadcastTimer = setInterval(() => {
         void broadcastAircraftUpdates();

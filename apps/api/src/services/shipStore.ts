@@ -22,7 +22,7 @@ export async function saveShip(
 
 export async function getStoredShips(): Promise<Ship[]> {
 
-    const ships: Ship[] = [];
+    const ships = new Map<string, Ship>();
 
     for await (const keys of redis.scanIterator({
         MATCH: `${SHIP_KEY_PREFIX}*`,
@@ -39,9 +39,15 @@ export async function getStoredShips(): Promise<Ship[]> {
 
             const ship = JSON.parse(value) as Ship;
 
-            ships.push(ship);
+            const existing = ships.get(ship.id);
+
+            if (!existing || ship.lastSeen >= existing.lastSeen) {
+                ships.set(ship.id, ship);
+            }
         }
     }
 
-    return ships;
+    return Array.from(ships.values()).sort(
+        (a, b) => a.id.localeCompare(b.id)
+    );
 }
