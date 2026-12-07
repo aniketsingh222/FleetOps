@@ -1,7 +1,6 @@
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 
-import { useAircraft } from "./hooks/useAircraft";
 import { useFleetSocket } from "./hooks/useFleetSocket";
 import { useTrajectory } from "./hooks/useTrajectory";
 import { useShipTrajectory } from "./hooks/useShipTrajectory";
@@ -24,23 +23,28 @@ import { getShipStats } from "./utils/shipStats";
 import "./App.css";
 
 function App() {
-  // Aircraft REST polling (temporary)
-  const {
-    aircraft,
-    loading,
-    error,
-    lastUpdated
-  } = useAircraft();
 
-  // Real-time WebSocket connection
   const {
     ships,
     aircraft: socketAircraft,
     status: connectionStatus,
     error: socketError,
     shipsLastUpdated,
-    aircraftLastUpdated: socketAircraftLastUpdated
+    aircraftLastUpdated
   } = useFleetSocket();
+
+  const aircraft = useMemo(
+    () => socketAircraft ?? [],
+    [socketAircraft]
+  );
+
+  const lastUpdated = useMemo(
+    () =>
+      aircraftLastUpdated === null
+        ? null
+        : new Date(aircraftLastUpdated),
+    [aircraftLastUpdated]
+  );
 
   // Selection and filter state
   const [selectedAircraftId, setSelectedAircraftId] =
@@ -59,25 +63,6 @@ function App() {
 
   const [shipFilter, setShipFilter] =
     useState<ShipFilter>("all");
-
-  // Temporary WebSocket debugging
-  useEffect(() => {
-    console.log("Fleet WebSocket state:", {
-      connectionStatus,
-      ships: ships.length,
-      aircraft: socketAircraft?.length,
-      shipsLastUpdated,
-      socketAircraftLastUpdated,
-      socketError
-    });
-  }, [
-    connectionStatus,
-    ships,
-    socketAircraft,
-    shipsLastUpdated,
-    socketAircraftLastUpdated,
-    socketError
-  ]);
 
   // Aircraft statistics
   const totalCount = aircraft.length;
@@ -169,62 +154,48 @@ function App() {
       )}
 
       <header className="header">
-        <h1>FleetOps</h1>
+      <h1>FleetOps</h1>
 
-        <span>Fleet Tracking</span>
+      <span>Fleet Tracking</span>
 
-        {/* WebSocket connection status */}
+      <span>
+        WebSocket: {connectionStatus}
+      </span>
+
+      {socketError && (
+        <span>Connection error: {socketError}</span>
+      )}
+
+      {connectionStatus === "reconnecting" && (
+        <span>Reconnecting — showing last-known positions</span>
+      )}
+
+      <span>Aircraft: {aircraft.length}</span>
+
+      {socketAircraft === null && (
+        <span>Aircraft data unavailable</span>
+      )}
+
+      {lastUpdated && (
         <span>
-          WebSocket: {connectionStatus}
+          Aircraft received: {lastUpdated.toLocaleTimeString()}
         </span>
+      )}
 
-        {socketError && (
-          <span>Connection error: {socketError}</span>
-        )}
+      <span>Ships: {ships.length}</span>
 
-        {/* Aircraft information */}
-        <span>{aircraft.length} aircraft</span>
+      {shipsLastUpdated === null && (
+        <span>Waiting for vessel data...</span>
+      )}
 
-        {loading && (
-          <span>Loading aircraft...</span>
-        )}
-
-        {error && (
-          <span>{error}</span>
-        )}
-
-        {lastUpdated && (
-          <span>
-            Aircraft updated: {lastUpdated.toLocaleTimeString()}
-          </span>
-        )}
-
-        {/* Ship information */}
-        <span>Ships: {ships.length}</span>
-
-        {shipsLastUpdated === null &&
-          connectionStatus === "connecting" && (
-            <span>Loading ships...</span>
-          )}
-
-        {shipsLastUpdated === null &&
-          connectionStatus === "connected" && (
-            <span>Waiting for fleet data...</span>
-          )}
-
-        {connectionStatus === "reconnecting" && (
-          <span>Reconnecting to fleet server...</span>
-        )}
-
-        {shipsLastUpdated !== null && (
-          <span>
-            Ships updated: {
-              new Date(shipsLastUpdated).toLocaleTimeString()
-            }
-          </span>
-        )}
+      {shipsLastUpdated !== null && (
+        <span>
+          Ships received: {
+            new Date(shipsLastUpdated).toLocaleTimeString()
+          }
+        </span>
+      )}
       </header>
-
       <FleetToolbar
         filter={fleetFilter}
         aircraftCount={aircraft.length}

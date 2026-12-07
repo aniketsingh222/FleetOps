@@ -7,7 +7,7 @@ const OPENSKY_URL =
 
 const CACHE_KEY = "fleetops:aircraft:snapshot";
 
-const CACHE_TTL_SECONDS = 300;
+const CACHE_TTL_SECONDS = 900;
 
 let pendingRequest: Promise<Aircraft[]> | null = null;
 
@@ -141,32 +141,20 @@ async function cacheAircraft(
         }
     );
 }
-
-
-export async function getAircraft(): Promise<Aircraft[]> {
-
+export async function refreshAircraft(): Promise<Aircraft[]> {
     if (pendingRequest !== null) {
-        console.log("Reusing pending request");
+        console.log("Reusing pending aircraft request");
         return pendingRequest;
     }
 
     pendingRequest = (async () => {
-
-        const cached = await getCachedAircraft();
-
-        if (cached !== null) {
-            console.log("Redis cache hit");
-            return cached;
-        }
-
-        console.log("Redis cache miss - fetching from OpenSky");
+        console.log("Refreshing aircraft from OpenSky");
 
         const aircraft = await fetchAircraftFromOpenSky();
 
         await cacheAircraft(aircraft);
 
         return aircraft;
-
     })();
 
     try {
@@ -174,4 +162,8 @@ export async function getAircraft(): Promise<Aircraft[]> {
     } finally {
         pendingRequest = null;
     }
+}
+
+export async function getAircraft(): Promise<Aircraft[] | null> {
+    return getCachedAircraft();
 }

@@ -6,6 +6,10 @@ import { getShipTrajectory } from "./services/shipTrajectoryService";
 import { connectRedis, disconnectRedis } from "./config/redis";
 import type { Server } from "node:http";
 import {
+    startAircraftScheduler,
+    stopAircraftScheduler
+} from "./services/aircraftScheduler";
+import {
     initializeFleetSocket,
     closeFleetSocket
 } from "./websocket/fleetSocket";
@@ -22,18 +26,25 @@ app.get("/", (req, res) => {
     res.send("Hello from FleetOps")
 });
 
-app.get("/api/aircraft", async (req, res) => {
+app.get("/api/aircraft", async (_req, res) => {
     try {
         const aircraft = await getAircraft();
+
+        if (aircraft === null) {
+            res.status(503).json({
+                error: "Aircraft data temporarily unavailable"
+            });
+            return;
+        }
 
         res.json({
             count: aircraft.length,
             aircraft
         });
     } catch (error) {
-        console.error("Aircraft request failed:", error);
+        console.error("Aircraft retrieval failed:", error);
 
-        res.status(502).json({
+        res.status(503).json({
             error: "Unable to retrieve aircraft data"
         });
     }
@@ -145,6 +156,7 @@ async function startServer(): Promise<void> {
         );
 
         connectAISStream();
+        startAircraftScheduler();
     });
     initializeFleetSocket(server);
 }
@@ -190,6 +202,8 @@ async function shutdown(signal: string): Promise<void> {
         );
 
         disconnectAISStream();
+
+        await stopAircraftScheduler();
 
         await closeFleetSocket();
 
