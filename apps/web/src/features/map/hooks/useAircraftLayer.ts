@@ -73,6 +73,7 @@ export function useAircraftLayer(
 
 
     // Highlight selected aircraft
+    // Highlight selected aircraft
     useEffect(() => {
         const map = mapRef.current;
 
@@ -84,16 +85,16 @@ export function useAircraftLayer(
             selectedAircraftId ?? ""
         ];
 
-        map.setPaintProperty(
+        map.setLayoutProperty(
             "aircraft-points",
-            "icon-color",
+            "icon-image",
             [
                 "case",
                 isSelected,
-                aircraftTheme.colors.selected,
+                "airplane-selected",
                 ["get", "onGround"],
-                aircraftTheme.colors.grounded,
-                aircraftTheme.colors.airborne
+                "airplane-grounded",
+                "airplane-airborne"
             ]
         );
 
@@ -105,6 +106,17 @@ export function useAircraftLayer(
                 isSelected,
                 aircraftTheme.selectedIconSize,
                 aircraftTheme.iconSize
+            ]
+        );
+
+        map.setLayoutProperty(
+            "aircraft-points",
+            "symbol-sort-key",
+            [
+                "case",
+                isSelected,
+                1,
+                0
             ]
         );
 

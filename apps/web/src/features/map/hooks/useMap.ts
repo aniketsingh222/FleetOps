@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Map, NavigationControl, setWorkerUrl } from "maplibre-gl";
+import {
+    Map,
+    NavigationControl,
+    ScaleControl,
+    FullscreenControl,
+    setWorkerUrl
+} from "maplibre-gl";
 import { mapConfig } from "../../../config/mapConfig";
 
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -31,8 +37,25 @@ export function useMap() {
         });
 
         resizeObserver.observe(container);
+        map.addControl(
+            new NavigationControl({
+                visualizePitch: true
+            }),
+            "top-left"
+        );
 
-        map.addControl(new NavigationControl());
+        map.addControl(
+            new FullscreenControl(),
+            "top-left"
+        );
+
+        map.addControl(
+            new ScaleControl({
+                maxWidth: 100,
+                unit: "nautical"
+            }),
+            "bottom-left"
+        );
 
         function handleLoad() {
             setReady(true);

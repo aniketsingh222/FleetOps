@@ -1,24 +1,25 @@
 import airplaneIcon from "../assets/aircraft/airplane.svg";
 
 export const aircraftTheme = {
-  icon: airplaneIcon,
-  iconSize: 0.38,
-  selectedIconSize: 0.55,
-  iconWidth: 64,
-  iconHeight: 64,
+    icon: airplaneIcon,
+    iconSize: 0.38,
+    selectedIconSize: 0.55,
+    iconWidth: 64,
+    iconHeight: 64,
 
-  colors: {
-    airborne: "#2563eb",
-    grounded: "#f59e0b",
-    selected: "#22c55e",
-    halo: "#ffffff",
-  },
-  trajectory: {
-    color: "#16a34a",
-    width: 3,
-    opacity: 0.85,
-  },
+    colors: {
+        airborne: "#38bdf8",
+        grounded: "#fbbf24",
+        selected: "#4ade80",
+        halo: "#0b111b",
+    },
 
-  haloWidth: 2,
-  haloBlur: 0.2,
+    trajectory: {
+        color: "#38bdf8",
+        width: 2.5,
+        opacity: 0.9,
+    },
+
+    haloWidth: 1,
+    haloBlur: 0.2,
 };

@@ -67,10 +67,22 @@ export function useShipLayer(
 
 
     // Highlight selected ship
+    // Highlight selected ship
     useEffect(() => {
         const map = mapRef.current;
 
         if (!ready || !map) return;
+
+        map.setLayoutProperty(
+            "ships-layer",
+            "icon-image",
+            [
+                "case",
+                ["==", ["get", "id"], selectedShipId ?? ""],
+                "ship-selected",
+                "ship-default"
+            ]
+        );
 
         map.setLayoutProperty(
             "ships-layer",
@@ -80,6 +92,17 @@ export function useShipLayer(
                 ["==", ["get", "id"], selectedShipId ?? ""],
                 shipTheme.icon.selectedSize,
                 shipTheme.icon.size
+            ]
+        );
+
+        map.setLayoutProperty(
+            "ships-layer",
+            "symbol-sort-key",
+            [
+                "case",
+                ["==", ["get", "id"], selectedShipId ?? ""],
+                1,
+                0
             ]
         );
 

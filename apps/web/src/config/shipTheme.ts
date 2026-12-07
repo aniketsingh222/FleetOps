@@ -5,14 +5,16 @@ export const shipTheme = {
         width: 64,
         height: 64
     },
+
     colors: {
-        moving: "#0d9488",
-        stationary: "#64748b",
-        selected: "#16a34a"
+        moving: "#2dd4bf",
+        stationary: "#94a3b8",
+        selected: "#4ade80"
     },
+
     trajectory: {
-        color: "#0d9488",
-        width: 3,
-        opacity: 0.85
+        color: "#2dd4bf",
+        width: 2.5,
+        opacity: 0.9
     }
 };
