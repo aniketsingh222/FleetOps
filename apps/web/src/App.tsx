@@ -1,38 +1,96 @@
-import { useState, useMemo } from "react";
+
+import { useState, useMemo, useEffect } from "react";
+
 import { useAircraft } from "./hooks/useAircraft";
-import AircraftDetailsPanel from "./components/AircraftDetailsPanel";
-import AircraftToolbar from "./components/AircraftToolbar";
-import type { AircraftFilter } from "./types/aircraft";
+import { useFleetSocket } from "./hooks/useFleetSocket";
 import { useTrajectory } from "./hooks/useTrajectory";
-import { useShips } from "./hooks/useShips";
-import ShipDetailsPanel from "./components/ShipDetailsPanel";
-import "./App.css";
-import FleetMap from "./features/map/FleetMap";
-import FleetToolbar from "./components/FleetToolbar";
-import type { FleetFilter } from "./types/fleet";
-import { filterShips } from "./utils/fleetFilters";
-import type { ShipFilter } from "./types/ship";
-import ShipToolbar from "./components/ShipToolbar";
-import { getShipStats } from "./utils/shipStats";
 import { useShipTrajectory } from "./hooks/useShipTrajectory";
 
-function App() {
+import AircraftDetailsPanel from "./components/AircraftDetailsPanel";
+import AircraftToolbar from "./components/AircraftToolbar";
+import ShipDetailsPanel from "./components/ShipDetailsPanel";
+import ShipToolbar from "./components/ShipToolbar";
+import FleetToolbar from "./components/FleetToolbar";
 
-  const { aircraft, loading, error, lastUpdated } = useAircraft();
-  const { ships, loading: shipsLoading, error: shipsError, lastUpdated: shipsLastUpdated } = useShips();
-  const [selectedAircraftId, setSelectedAircraftId] = useState<string | null>(null);
-  const [selectedShipId, setSelectedShipId] = useState<string | null>(null);
+import FleetMap from "./features/map/FleetMap";
+
+import type { AircraftFilter } from "./types/aircraft";
+import type { FleetFilter } from "./types/fleet";
+import type { ShipFilter } from "./types/ship";
+
+import { filterShips } from "./utils/fleetFilters";
+import { getShipStats } from "./utils/shipStats";
+
+import "./App.css";
+
+function App() {
+  // Aircraft REST polling (temporary)
+  const {
+    aircraft,
+    loading,
+    error,
+    lastUpdated
+  } = useAircraft();
+
+  // Real-time WebSocket connection
+  const {
+    ships,
+    aircraft: socketAircraft,
+    status: connectionStatus,
+    error: socketError,
+    shipsLastUpdated,
+    aircraftLastUpdated: socketAircraftLastUpdated
+  } = useFleetSocket();
+
+  // Selection and filter state
+  const [selectedAircraftId, setSelectedAircraftId] =
+    useState<string | null>(null);
+
+  const [selectedShipId, setSelectedShipId] =
+    useState<string | null>(null);
+
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<AircraftFilter>("all");
-  const [fleetFilter, setFleetFilter] = useState<FleetFilter>("all");
-  const [shipFilter, setShipFilter] = useState<ShipFilter>("all");
+
+  const [filter, setFilter] =
+    useState<AircraftFilter>("all");
+
+  const [fleetFilter, setFleetFilter] =
+    useState<FleetFilter>("all");
+
+  const [shipFilter, setShipFilter] =
+    useState<ShipFilter>("all");
+
+  // Temporary WebSocket debugging
+  useEffect(() => {
+    console.log("Fleet WebSocket state:", {
+      connectionStatus,
+      ships: ships.length,
+      aircraft: socketAircraft?.length,
+      shipsLastUpdated,
+      socketAircraftLastUpdated,
+      socketError
+    });
+  }, [
+    connectionStatus,
+    ships,
+    socketAircraft,
+    shipsLastUpdated,
+    socketAircraftLastUpdated,
+    socketError
+  ]);
+
+  // Aircraft statistics
   const totalCount = aircraft.length;
-  const airborneCount = aircraft.filter((plane) => !plane.onGround).length;
+
+  const airborneCount = aircraft.filter(
+    (plane) => !plane.onGround
+  ).length;
+
   const groundedCount = totalCount - airborneCount;
 
+  // Aircraft filtering
   const visibleAircraft = useMemo(() => {
     const query = search.trim().toLowerCase();
-
 
     return aircraft.filter((plane) => {
       const matchesSearch =
@@ -48,31 +106,51 @@ function App() {
     });
   }, [aircraft, search, filter]);
 
+  // Ship filtering
   const visibleShips = useMemo(() => {
     return filterShips(ships, search, shipFilter);
   }, [ships, search, shipFilter]);
 
-
+  // Fleet category filtering
   const filteredAircraft =
     fleetFilter === "ships" ? [] : visibleAircraft;
 
   const filteredShips =
     fleetFilter === "aircraft" ? [] : visibleShips;
 
-  const selectedAircraft = visibleAircraft.find((plane) => plane.id === selectedAircraftId);
-  const selectedShip = ships.find(ship => ship.id === selectedShipId);
+  // Selected fleet entities
+  const selectedAircraft = filteredAircraft.find(
+    (plane) => plane.id === selectedAircraftId
+  );
+
+  const selectedShip = filteredShips.find(
+    (ship) => ship.id === selectedShipId
+  );
+
+  // Ship statistics
   const shipStats = useMemo(() => {
     return getShipStats(ships);
   }, [ships]);
 
-  const { points, error: trajectoryError } = useTrajectory(
+  // Aircraft trajectory
+  const {
+    points,
+    error: trajectoryError
+  } = useTrajectory(
     selectedAircraft?.id ?? null,
     lastUpdated
   );
-  const { points: shipTrajectory, error: shipTrajectoryError } = useShipTrajectory(
+
+  // Ship trajectory
+  const {
+    points: shipTrajectory,
+    error: shipTrajectoryError
+  } = useShipTrajectory(
     selectedShip?.id ?? null,
     shipsLastUpdated
   );
+
+  // Selection handlers
   function handleAircraftSelect(id: string) {
     setSelectedShipId(null);
     setSelectedAircraftId(id);
@@ -82,38 +160,63 @@ function App() {
     setSelectedAircraftId(null);
     setSelectedShipId(id);
   }
+
   return (
     <div className="app">
 
       {trajectoryError && (
         <span>{trajectoryError}</span>
       )}
+
       <header className="header">
         <h1>FleetOps</h1>
+
         <span>Fleet Tracking</span>
 
+        {/* WebSocket connection status */}
+        <span>
+          WebSocket: {connectionStatus}
+        </span>
+
+        {socketError && (
+          <span>Connection error: {socketError}</span>
+        )}
+
+        {/* Aircraft information */}
         <span>{aircraft.length} aircraft</span>
 
-        {loading && <span>Loading aircraft...</span>}
+        {loading && (
+          <span>Loading aircraft...</span>
+        )}
 
-        {error && <span>{error}</span>}
+        {error && (
+          <span>{error}</span>
+        )}
 
         {lastUpdated && (
           <span>
-            Updated: {lastUpdated.toLocaleTimeString()}
+            Aircraft updated: {lastUpdated.toLocaleTimeString()}
           </span>
         )}
+
+        {/* Ship information */}
         <span>Ships: {ships.length}</span>
 
-        {shipsLoading && (
-          <span>Loading ships...</span>
+        {shipsLastUpdated === null &&
+          connectionStatus === "connecting" && (
+            <span>Loading ships...</span>
+          )}
+
+        {shipsLastUpdated === null &&
+          connectionStatus === "connected" && (
+            <span>Waiting for fleet data...</span>
+          )}
+
+        {connectionStatus === "reconnecting" && (
+          <span>Reconnecting to fleet server...</span>
         )}
 
-        {shipsError && (
-          <span>Ship error: {shipsError}</span>
-        )}
-
-        {shipsLastUpdated && (
+        {shipsLastUpdated !== null && (
           <span>
             Ships updated: {
               new Date(shipsLastUpdated).toLocaleTimeString()
@@ -121,6 +224,7 @@ function App() {
           </span>
         )}
       </header>
+
       <FleetToolbar
         filter={fleetFilter}
         aircraftCount={aircraft.length}
@@ -137,6 +241,7 @@ function App() {
           setSelectedShipId(null);
         }}
       />
+
       {fleetFilter !== "ships" && (
         <AircraftToolbar
           filter={filter}
@@ -150,6 +255,7 @@ function App() {
           }}
         />
       )}
+
       {fleetFilter !== "aircraft" && (
         <ShipToolbar
           filter={shipFilter}
@@ -164,6 +270,7 @@ function App() {
           }}
         />
       )}
+
       <main className="dashboard">
         <FleetMap
           aircraft={filteredAircraft}
@@ -174,7 +281,6 @@ function App() {
           shipTrajectory={shipTrajectory}
           onAircraftSelect={handleAircraftSelect}
           onShipSelect={handleShipSelect}
-
         />
 
         {selectedAircraft && (
@@ -184,17 +290,16 @@ function App() {
             onClose={() => setSelectedAircraftId(null)}
           />
         )}
+
         {selectedShip && (
           <ShipDetailsPanel
             ship={selectedShip}
-            onClose={() => setSelectedShipId(null)}
             trajectory={shipTrajectory}
             trajectoryError={shipTrajectoryError}
+            onClose={() => setSelectedShipId(null)}
           />
         )}
-
       </main>
-
     </div>
   );
 }
